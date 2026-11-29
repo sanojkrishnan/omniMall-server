@@ -1,7 +1,16 @@
 const config = require("../config/config");
-const { createAuthLimiter } = require("../middleware/setup"); //limits the authentication calls
+const {
+  createAuthLimiter,
+  createOTPLimiter,
+  createOTPResendLimiter,
+  createAdminSellerLimiter,
+  createProductCartCategoryLimiter,
+  createAddressOrderPaymentCouponLimiter,
+} = require("../middleware/setup"); //limits the authentication calls
 
 const authRoutes = require("./auth"); //path for authentication
+const OTPRoutes = require("./OTP"); //path for OTP
+const OTPResentRoutes = require("./OTPResent"); //path for OTP resent
 const adminRoutes = require("./admin"); //path for admin
 const sellerRoutes = require("./seller"); //path for sellers
 const productRoutes = require("./product"); //path for products
@@ -14,6 +23,13 @@ const orderRoutes = require("./order"); //order
 const setupRoutes = (app) => {
   //main protected routes
   const authLimiter = createAuthLimiter();
+  const productCartCategoryLimiter = createProductCartCategoryLimiter();
+  const orderAddressPaymentCouponLimiter =
+    createAddressOrderPaymentCouponLimiter();
+  const OTPLimiter = createOTPLimiter();
+  const OTPResendLimiter = createOTPResendLimiter();
+  const adminSellerLimiter = createAdminSellerLimiter();
+
   const shouldUseAuthLimiter = config.NODE_ENV === "production";
 
   app.use(
@@ -21,44 +37,50 @@ const setupRoutes = (app) => {
     ...(shouldUseAuthLimiter ? [authLimiter] : []),
     authRoutes,
   );
+  app.use("/api/OTP", ...(shouldUseAuthLimiter ? [OTPLimiter] : []), OTPRoutes);
+  app.use(
+    "/api/OTP/resend",
+    ...(shouldUseAuthLimiter ? [OTPResendLimiter] : []),
+    OTPResentRoutes,
+  );
   app.use(
     "/api/admin",
-    ...(shouldUseAuthLimiter ? [authLimiter] : []),
+    ...(shouldUseAuthLimiter ? [adminSellerLimiter] : []),
     adminRoutes,
   );
   app.use(
     "/api/product",
-    ...(shouldUseAuthLimiter ? [authLimiter] : []),
+    ...(shouldUseAuthLimiter ? [productCartCategoryLimiter] : []),
     productRoutes,
   );
   app.use(
     "/api/seller",
-    ...(shouldUseAuthLimiter ? [authLimiter] : []),
+    ...(shouldUseAuthLimiter ? [adminSellerLimiter] : []),
     sellerRoutes,
   );
   app.use(
     "/api/category",
-    ...(shouldUseAuthLimiter ? [authLimiter] : []),
+    ...(shouldUseAuthLimiter ? [productCartCategoryLimiter] : []),
     categoryRoutes,
   );
   app.use(
     "/api/cart",
-    ...(shouldUseAuthLimiter ? [authLimiter] : []),
+    ...(shouldUseAuthLimiter ? [productCartCategoryLimiter] : []),
     cartRoutes,
   );
   app.use(
     "/api/coupon",
-    ...(shouldUseAuthLimiter ? [authLimiter] : []),
+    ...(shouldUseAuthLimiter ? [orderAddressPaymentCouponLimiter] : []),
     couponRoutes,
   );
   app.use(
     "/api/address",
-    ...(shouldUseAuthLimiter ? [authLimiter] : []),
+    ...(shouldUseAuthLimiter ? [orderAddressPaymentCouponLimiter] : []),
     addressRoutes,
   );
   app.use(
     "/api/orders",
-    ...(shouldUseAuthLimiter ? [authLimiter] : []),
+    ...(shouldUseAuthLimiter ? [orderAddressPaymentCouponLimiter] : []),
     orderRoutes,
   );
 };

@@ -14,7 +14,7 @@ const setupMiddleware = (app) => {
     }),
   );
 
-  const limiter = rateLimit({
+  const globalLimiter = rateLimit({
     //if the given limit is exceeded
     windowMs: config.RATE_LIMIT.WINDOW_MS,
     max: config.RATE_LIMIT.MAX_REQUESTS,
@@ -26,7 +26,7 @@ const setupMiddleware = (app) => {
     legacyHeaders: false,
   });
   if (config.NODE_ENV === "production") {
-    app.use(limiter);
+    app.use(globalLimiter);
   }
   const corsOptions = {
     //cors middleware object
@@ -69,7 +69,83 @@ const createAuthLimiter = () => {
   });
 };
 
+const createProductCartCategoryLimiter = () => {
+  //stricter limiter for product routes
+  return rateLimit({
+    windowMs: config.RATE_LIMIT.PRODUCT_WINDOW_MS,
+    max: config.RATE_LIMIT.PRODUCT_MAX_REQUESTS,
+    message: {
+      success: false,
+      message: "Too many product call attempts, please try again later.",
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+};
+
+const createAddressOrderPaymentCouponLimiter = () => {
+  //stricter limiter for cart routes
+  return rateLimit({
+    windowMs: config.RATE_LIMIT.ORDER_WINDOW_MS,
+    max: config.RATE_LIMIT.ORDER_MAX_REQUESTS,
+    message: {
+      success: false,
+      message: "Too many payment or order attempts, please try again later.",
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+};
+
+const createOTPLimiter = () => {
+  //stricter limiter for OTP routes
+  return rateLimit({
+    windowMs: config.RATE_LIMIT.OTP_WINDOW_MS,
+    max: config.RATE_LIMIT.OTP_MAX_REQUESTS,
+    message: {
+      success: false,
+      message: "Too many OTP attempts, please try again later.",
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+};
+
+const createOTPResendLimiter = () => {
+  //stricter limiter for OTP resent routes
+  return rateLimit({
+    windowMs: config.RATE_LIMIT.OTP_RESEND_WINDOW_MS,
+    max: config.RATE_LIMIT.OTP_RESEND_MAX_REQUESTS,
+    message: {
+      success: false,
+      message: "Too many OTM resend attempts, please try again later.",
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+};
+
+const createAdminSellerLimiter = () => {
+  //stricter limiter for admin routes
+  return rateLimit({
+    windowMs: config.RATE_LIMIT.ADMIN_WINDOW_MS,
+    max: config.RATE_LIMIT.ADMIN_MAX_REQUESTS,
+    message: {
+      success: false,
+      message:
+        "Too many admin or seller call attempts, please try again later.",
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+};
+
 module.exports = {
   setupMiddleware,
   createAuthLimiter,
+  createProductCartCategoryLimiter,
+  createAddressOrderPaymentCouponLimiter,
+  createOTPLimiter,
+  createOTPResendLimiter,
+  createAdminSellerLimiter,
 };

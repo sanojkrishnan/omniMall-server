@@ -22,14 +22,6 @@ class Server {
     try {
       await DBConnect.connect(); // mongodb connection. DBconnect
       setupMiddleware(this.app); // setting middlewares (cors and others)
-      // Health check endpoint
-      this.app.get("/health", (req, res) => {
-        res.status(200).json({
-          status: "OK",
-          message: "Server is running",
-          timestamp: Date.now(),
-        });
-      });
       setupRoutes(this.app); //calling all routes
       this.app.use(notFound); //if anu unknown rout is came
       this.app.use(errorHandler); //error handle

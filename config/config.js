@@ -14,11 +14,35 @@ module.exports = {
   NODE_ENV: process.env.NODE_ENV,
 
   RATE_LIMIT: {
-    //to limit api calling
     WINDOW_MS: 15 * 60 * 1000,
-    MAX_REQUESTS: 100,
+
+    // General API protection
+    MAX_REQUESTS: 1000,
+
+    // Authentication
     AUTH_MAX_REQUESTS: 5,
+
+    // Product browsing
+    PRODUCT_MAX_REQUESTS: 120,
+    PRODUCT_WINDOW_MS: 60 * 1000,
+
+    // Orders and payments
+    ORDER_MAX_REQUESTS: 10,
+    ORDER_WINDOW_MS: 60 * 1000,
+
+    // OTP
+    OTP_MAX_REQUESTS: 5,
+    OTP_WINDOW_MS: 10 * 60 * 1000,
+
+    // OTP resend
+    OTP_RESEND_MAX_REQUESTS: 3,
+    OTP_RESEND_WINDOW_MS: 10 * 60 * 1000,
+
+    //admin
+    ADMIN_MAX_REQUESTS: 60,
+    ADMIN_WINDOW_MS: 60 * 1000,
   },
+
   //admin seed
   ADMIN_PASS: process.env.ADMIN_PASSWORD,
   ADMIN_EMAIL: process.env.ADMIN_EMAIL,

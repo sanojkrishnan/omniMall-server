@@ -82,6 +82,24 @@ productSchema.index({
   productDesc: "text",
 });
 
+// newest/oldest listing (default path)
+productSchema.index({ createdAt: -1 });
+
+// category + date sort
+productSchema.index({ categoryId: 1, createdAt: -1 });
+
+// category + price range/sort (+ date tiebreak)
+productSchema.index({ categoryId: 1, offerPrice: 1, createdAt: -1 });
+
+// price range/sort without a category
+productSchema.index({ offerPrice: 1, createdAt: -1 });
+
+// seller store page (filtering by sellerId)
+productSchema.index({ sellerId: 1, createdAt: -1 });
+
+// featured path (see below)
+productSchema.index({ categoryId: 1, ordered: -1, createdAt: -1 });
+
 productSchema.pre("save", function () {
   if (this.mrp > 0) {
     this.offerPercentage = Math.round(
