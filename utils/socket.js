@@ -1,20 +1,44 @@
-const { Server } = require("socket.io"); //Unlike regular HTTP (request  response  done), Socket.IO keeps a persistent connection open so the server can push messages to clients instantly without the client asking.
-
-const jwt = require("jsonwebtoken"); //creates unique tokens for verifying the role of or the identity of the user. uses instead of sessions and cookies for authentication in socket io
+const { Server } = require("socket.io");
+const jwt = require("jsonwebtoken");
 const logger = require("./logger");
 const config = require("../config/config");
 
 let io;
-const connectedUsers = new Map();
+let pubClient;
+let subClient;
 
-const initializeSocket = (server) => {
+const initializeSocket = async (server) => {
   io = new Server(server, {
     cors: {
-      origin: config.CORS.ORIGIN || "http://localhost:5000",
+      // must be your FRONTEND origin, not the backend port
+      origin: config.CORS.ORIGIN || "http://localhost:5173",
       methods: ["GET", "POST"],
       credentials: true,
     },
+    transports: ["websocket"], // required when several workers run (no sticky sessions)
   });
+
+  // Redis adapter: lets io.to(room).emit() reach sockets connected to ANY worker
+  if (config.REDIS_URL) {
+    const { createAdapter } = require("@socket.io/redis-adapter");
+    const { createClient } = require("redis");
+
+    pubClient = createClient({ url: config.REDIS_URL });
+    subClient = pubClient.duplicate();
+    pubClient.on("error", (err) => logger.error("Redis pub error:", err));
+    subClient.on("error", (err) => logger.error("Redis sub error:", err));
+
+    await Promise.all([pubClient.connect(), subClient.connect()]);
+    io.adapter(createAdapter(pubClient, subClient));
+    logger.info("Socket.IO Redis adapter enabled");
+  } else if (
+    process.env.WORKER_INDEX !== undefined ||
+    process.env.NODE_APP_INSTANCE !== undefined
+  ) {
+    logger.warn(
+      "Running multiple workers without REDIS_URL: socket notifications (ban, force logout, admin/seller updates) will only reach clients on the same worker",
+    );
+  }
 
   io.use((socket, next) => {
     try {
@@ -45,8 +69,6 @@ const initializeSocket = (server) => {
   io.on("connection", (socket) => {
     logger.info(`User connected: ${socket.userId} (${socket.userRole})`);
 
-    connectedUsers.set(socket.userId, socket.id);
-
     socket.join(`user_${socket.userId}`);
 
     if (socket.userRole === "admin") {
@@ -57,18 +79,26 @@ const initializeSocket = (server) => {
 
     socket.on("disconnect", () => {
       logger.info(`User disconnected: ${socket.userId}`);
-      connectedUsers.delete(socket.userId);
     });
 
     socket.on("check_user_status", (callback) => {
-      callback({ status: "checked" });
+      if (typeof callback === "function") callback({ status: "checked" });
     });
   });
+
   logger.info("Socket.IO initialized successfully");
   return io;
 };
 
-//notify all connected sellers
+const closeSocketAdapter = async () => {
+  try {
+    await Promise.all([pubClient?.quit(), subClient?.quit()]);
+  } catch (err) {
+    logger.error("Error closing Redis clients:", err);
+  }
+};
+
+// notify all connected sellers
 const notifySellers = (event, data) => {
   if (!io) return;
   io.to("seller_room").emit(event, data);
@@ -100,7 +130,7 @@ const notifyUserBanned = (userId, userName, bannedBy) => {
   logger.info(`Ban notification sent to user ${userId} and all admins`);
 };
 
-// Currently its not using (We force logout on ban)
+// Currently not used (we force logout on ban)
 const notifyUserUnbanned = (userId, userName, unbannedBy) => {
   if (!io) return;
 
@@ -160,16 +190,22 @@ const notifyAdmins = (event, data) => {
   io.to("admin_room").emit(event, data);
 };
 
-const isUserOnline = (userId) => {
-  return connectedUsers.has(userId);
+// NOTE: now async. Add `await` wherever these are called.
+const isUserOnline = async (userId) => {
+  if (!io) return false;
+  const sockets = await io.in(`user_${userId}`).fetchSockets();
+  return sockets.length > 0;
 };
 
-const getOnlineUsersCount = () => {
-  return connectedUsers.size;
+const getOnlineUsersCount = async () => {
+  if (!io) return 0;
+  const sockets = await io.fetchSockets();
+  return new Set(sockets.map((s) => s.userId)).size;
 };
 
 module.exports = {
   initializeSocket,
+  closeSocketAdapter,
   notifyUserBanned,
   notifyUserUnbanned,
   notifyForceLogout,
