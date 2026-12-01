@@ -79,4 +79,5 @@ module.exports = {
 
   //redis
   REDIS_URL: process.env.REDIS_URL,
+  WORKER_INDEX: process.env.WORKER_INDEX,
 };

@@ -1,5 +1,6 @@
 const cluster = require("cluster");
 const os = require("os");
+const config = require("./config/config");
 
 cluster.schedulingPolicy = cluster.SCHED_RR;
 
@@ -8,7 +9,7 @@ const totalCpus =
     ? os.availableParallelism()
     : os.cpus().length;
 
-const isProduction = process.env.NODE_ENV === "production";
+const isProduction = config.NODE_ENV === "production";
 
 // Configure workers
 const workers = isProduction
@@ -26,7 +27,7 @@ if (cluster.isPrimary) {
   console.log("       OMNIMALL CLUSTER");
   console.log("----------------------------------");
   console.log(`Primary PID: ${process.pid}`);
-  console.log(`Environment: ${process.env.NODE_ENV || "development"}`);
+  console.log(`Environment: ${config.NODE_ENV || "development"}`);
   console.log(`Available CPUs: ${totalCpus}`);
   console.log(`Workers: ${workers}`);
   console.log("----------------------------------");

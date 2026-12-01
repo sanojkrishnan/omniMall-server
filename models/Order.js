@@ -5,8 +5,10 @@ const ORDER_STATUS = [
   "pending",
   "confirmed",
   "shipped",
+  "out for delivery",
   "delivered",
   "cancelled",
+  "returned",
 ];
 const PAYMENT_STATUS = ["pending", "paid", "failed", "refunded"];
 

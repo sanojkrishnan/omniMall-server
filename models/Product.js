@@ -87,9 +87,11 @@ productSchema.index({ createdAt: -1 });
 
 // category + date sort
 productSchema.index({ categoryId: 1, createdAt: -1 });
+productSchema.index({ offerPrice: -1, createdAt: -1 });
 
 // category + price range/sort (+ date tiebreak)
 productSchema.index({ categoryId: 1, offerPrice: 1, createdAt: -1 });
+productSchema.index({ categoryId: 1, offerPrice: -1, createdAt: -1 });
 
 // price range/sort without a category
 productSchema.index({ offerPrice: 1, createdAt: -1 });

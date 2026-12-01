@@ -3,6 +3,7 @@ const Order = require("../models/Order");
 const Product = require("../models/Product");
 const { NotFoundError, ValidationError } = require("../utils/errors");
 const generateInvoice = require("../utils/generateInvoice");
+const generateOrderId = require("../utils/generateOrderId");
 const logger = require("../utils/logger");
 
 const MAX_QTY_PER_PRODUCT = 10;
@@ -186,6 +187,37 @@ class OrderService {
       throw error;
     }
   }
+  static async cancelOrder(userId, orderId) {
+    try {
+      const singleOrder = await Order.findOne({ userId, orderId });
+
+      if (!singleOrder) {
+        throw new NotFoundError("Order not found");
+      }
+
+      if (singleOrder.status === "cancelled") {
+        throw new ValidationError("Order is already cancelled");
+      }
+      if (singleOrder.status === "delivered") {
+        throw new ValidationError(
+          "Order is already delivered and cannot be cancelled",
+        );
+      }
+
+      const cancelled = await Order.updateMany(
+        { userId, orderId, status: { $nin: ["cancelled", "delivered"] } },
+        { $set: { status: "cancelled" } },
+      );
+
+      const cancelledOrder = await Order.findOne({ userId, orderId });
+
+      logger.info("Order cancelled:", cancelled);
+      return cancelledOrder;
+    } catch (error) {
+      logger.error("Cancel order error:", error);
+      throw error;
+    }
+  }
 
   static async createInvoice(userId, orderId) {
     try {
@@ -199,7 +231,47 @@ class OrderService {
 
       return order;
     } catch (error) {
-      logger.error("Fetch single order error:", error);
+      logger.error("Create invoice error:", error);
+      throw error;
+    }
+  }
+  static async returnOrder(userId, orderId) {
+    try {
+      const singleOrder = await Order.findOne({ userId, orderId });
+
+      if (!singleOrder) {
+        throw new NotFoundError("Order not found");
+      }
+      if (singleOrder.status !== "delivered") {
+        throw new ValidationError(
+          "Order is not yet delivered and cannot be returned",
+        );
+      }
+
+      const returned = await Order.updateMany(
+        { userId, orderId, status: { $in: ["delivered"] } },
+        { $set: { status: "returned" } },
+      );
+
+      const returnedOrder = await Order.findOne({ userId, orderId });
+
+      logger.info("Order returned:", returned);
+      return returnedOrder;
+    } catch (error) {
+      logger.error("return order error:", error);
+      throw error;
+    }
+  }
+  static async fetchOrders(userId) {
+    try {
+      const orders = await Order.find({ userId }).lean();
+
+      if (orders.length === 0) {
+        throw new NotFoundError("No orders found for this user");
+      }
+      return orders;
+    } catch (error) {
+      logger.error("Fetch orders error:", error);
       throw error;
     }
   }

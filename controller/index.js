@@ -76,4 +76,7 @@ module.exports = {
   createOrder: OrderController.createOrder,
   findSingleOrder: OrderController.findSingleOrder,
   createInvoice: OrderController.createInvoice,
+  cancelOrder: OrderController.cancelOrder,
+  returnOrder: OrderController.returnOrder,
+  findOrders: OrderController.findOrders,
 };

@@ -41,7 +41,7 @@ class OrderController extends BaseController {
     );
     BaseController.logAction("ORDER_SINGLE_FETCH", result);
 
-    BaseController.sendSuccess(res, "Order added successfully", result, 200);
+    BaseController.sendSuccess(res, "Order fetched successfully", result, 200);
   });
   static createInvoice = BaseController.asyncHandler(async (req, res) => {
     const { orderId } = req.params;
@@ -77,6 +77,60 @@ class OrderController extends BaseController {
       },
       200,
     );
+  });
+
+  static cancelOrder = BaseController.asyncHandler(async (req, res) => {
+    const { orderId } = req.params;
+    const userId = req.user.id;
+    const validatedUserId = BaseController.validateRequest(validateId, {
+      id: userId,
+    });
+    const validatedOrderId = BaseController.validateRequest(
+      orderIdValidation,
+      orderId,
+    );
+    const result = await OrderService.cancelOrder(
+      validatedUserId.id,
+      validatedOrderId,
+    );
+    BaseController.logAction("ORDER_CANCEL", result);
+
+    BaseController.sendSuccess(
+      res,
+      "Order cancelled successfully",
+      result,
+      200,
+    );
+  });
+
+  static returnOrder = BaseController.asyncHandler(async (req, res) => {
+    const { orderId } = req.params;
+    const userId = req.user.id;
+    const validatedUserId = BaseController.validateRequest(validateId, {
+      id: userId,
+    });
+    const validatedOrderId = BaseController.validateRequest(
+      orderIdValidation,
+      orderId,
+    );
+    const result = await OrderService.returnOrder(
+      validatedUserId.id,
+      validatedOrderId,
+    );
+    BaseController.logAction("ORDER_RETURN", result);
+
+    BaseController.sendSuccess(res, "Order returned successfully", result, 200);
+  });
+
+  static findOrders = BaseController.asyncHandler(async (req, res) => {
+    const userId = req.user.id;
+    const validatedUserId = BaseController.validateRequest(validateId, {
+      id: userId,
+    });
+    const result = await OrderService.fetchOrders(validatedUserId.id);
+    BaseController.logAction("ORDER_FETCH", result);
+
+    BaseController.sendSuccess(res, "Order fetched successfully", result, 200);
   });
 }
 
