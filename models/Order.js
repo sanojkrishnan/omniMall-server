@@ -98,6 +98,22 @@ const orderSchema = new mongoose.Schema(
       default: "pending",
     },
 
+    razorpayOrderId: {
+      type: String,
+      default: null,
+    },
+
+    paymentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Payment",
+      default: null,
+    },
+
+    paidAt: {
+      type: Date,
+      default: null,
+    },
+
     couponCode: {
       type: String,
       trim: true,
@@ -159,9 +175,26 @@ orderSchema.statics.getActiveUnitsByProduct = async function (
   return new Map(rows.map((r) => [String(r._id), r.units]));
 };
 
+const DAILY_ORDER_LIMIT = 15;
+
+// how many orders this user has placed since the start of today
+orderSchema.statics.countTodayOrders = async function (userId) {
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+
+  return this.countDocuments({
+    userId,
+    createdAt: { $gte: startOfDay },
+  });
+};
+
 orderSchema.methods.getPublicProfile = function () {
   const orderObject = this.toObject();
   delete orderObject.userId;
+  delete orderObject._Id;
+  delete orderObject.paymentId;
+  delete orderObject.paidAt;
+  delete orderObject.razorpayOrderId;
   return orderObject;
 };
 

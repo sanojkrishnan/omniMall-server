@@ -9,6 +9,7 @@ const ProductController = require("./ProductController");
 const SellerController = require("./SellerController");
 const AddressController = require("./AddressController");
 const OrderController = require("./OrderController");
+const PaymentController = require("./PaymentController");
 
 module.exports = {
   register: AuthController.register,
@@ -79,4 +80,12 @@ module.exports = {
   cancelOrder: OrderController.cancelOrder,
   returnOrder: OrderController.returnOrder,
   findOrders: OrderController.findOrders,
+  countOrders: OrderController.countOrders,
+
+  //payment
+  addPaymentMethod: PaymentController.addPaymentMethod,
+  findPaymentMethods: PaymentController.findPaymentMethods,
+  updatePaymentMethod: PaymentController.updatePaymentMethod,
+  setDefaultPaymentMethod: PaymentController.setDefaultPaymentMethod,
+  removePaymentMethod: PaymentController.removePaymentMethod,
 };

@@ -24,6 +24,21 @@ class OrderController extends BaseController {
 
     BaseController.sendSuccess(res, "Order added successfully", result, 200);
   });
+  static countOrders = BaseController.asyncHandler(async (req, res) => {
+    const userId = req.user.id;
+    const validatedId = BaseController.validateRequest(validateId, {
+      id: userId,
+    });
+    const result = await OrderService.countOrders(validatedId.id);
+    BaseController.logAction("ORDER_COUNT", result);
+
+    BaseController.sendSuccess(
+      res,
+      "Order count fetched successfully",
+      result,
+      200,
+    );
+  });
 
   static findSingleOrder = BaseController.asyncHandler(async (req, res) => {
     const { orderId } = req.params;

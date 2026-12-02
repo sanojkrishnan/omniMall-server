@@ -6,6 +6,7 @@ const {
   cancelOrder,
   returnOrder,
   findOrders,
+  countOrders
 } = require("../controller");
 const { userAuth } = require("../middleware/tockenVerify");
 
@@ -18,5 +19,6 @@ router.get("/fetch-single-order/:orderId", findSingleOrder);
 router.get("/invoice/:orderId", createInvoice);
 router.patch("/cancel-order/:orderId", cancelOrder);
 router.patch("/return-order/:orderId", returnOrder);
+router.get("/count", countOrders);
 
 module.exports = router;

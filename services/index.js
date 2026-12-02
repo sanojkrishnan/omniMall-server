@@ -8,4 +8,5 @@ module.exports = {
   SellerService: require("./sellerService"),
   AddressService: require("./addressService"),
   OrderService: require("./orderService"),
+  PaymentMethodService: require("./paymentService"),
 };

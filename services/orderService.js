@@ -1,12 +1,13 @@
 const Address = require("../models/Address");
 const Order = require("../models/Order");
 const Product = require("../models/Product");
-const { NotFoundError, ValidationError } = require("../utils/errors");
+const { NotFoundError, ValidationError, AppError } = require("../utils/errors");
 const generateInvoice = require("../utils/generateInvoice");
 const generateOrderId = require("../utils/generateOrderId");
 const logger = require("../utils/logger");
 
 const MAX_QTY_PER_PRODUCT = 10;
+const DAILY_ORDER_LIMIT = 15;
 const DELIVERY_FEE = 40;
 const FREE_DELIVERY_ABOVE = 499;
 const COD_FEE = 25;
@@ -18,6 +19,14 @@ class OrderService {
   static async addOrder(orderData, userId) {
     try {
       const { items, addressId, paymentMethod, couponCode, notes } = orderData;
+
+      const todayCount = await Order.countTodayOrders(userId);
+      if (todayCount >= DAILY_ORDER_LIMIT) {
+        throw new AppError(
+          `Daily order limit of ${DAILY_ORDER_LIMIT} reached. Please try again tomorrow.`,
+          429,
+        );
+      }
 
       // address must exist and belong to this user
       const address = await Address.findOne({ _id: addressId, userId });
@@ -266,12 +275,23 @@ class OrderService {
     try {
       const orders = await Order.find({ userId }).lean();
 
-      if (orders.length === 0) {
-        throw new NotFoundError("No orders found for this user");
-      }
       return orders;
     } catch (error) {
       logger.error("Fetch orders error:", error);
+      throw error;
+    }
+  }
+  static async countOrders(userId) {
+    try {
+      const todayCount = await Order.countTodayOrders(userId);
+
+      return {
+        count: todayCount,
+        limit: DAILY_ORDER_LIMIT,
+        limitReached: todayCount >= DAILY_ORDER_LIMIT,
+      };
+    } catch (error) {
+      logger.error("Count orders error:", error);
       throw error;
     }
   }
