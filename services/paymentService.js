@@ -1,188 +1,122 @@
-const mongoose = require("mongoose");
+const razorpay = require("../config/razorpay");
+const Order = require("../models/Order");
+const Payment = require("../models/Payment");
 const { NotFoundError, ValidationError } = require("../utils/errors");
-const logger = require("../utils/logger");
 const {
-  validateCreate,
-  validateUpdate,
-} = require("../validation/paymentMethodValidation");
-const PaymentMethod = require("../models/Payment");
+  toPaise,
+  isValidPaymentSignature,
+} = require("../utils/razorpayHelpers");
+const logger = require("../utils/logger");
 
-/* ---------- helpers ---------- */
-const detectBrand = (digits) => {
-  if (/^4/.test(digits)) return "Visa";
-  if (/^(5[1-5]|2[2-7])/.test(digits)) return "Mastercard";
-  if (/^3[47]/.test(digits)) return "Amex";
-  return "RuPay";
-};
-
-const parseExpiry = (expiry) => {
-  const [mm, yy] = expiry.split("/").map(Number);
-  const expiryMonth = mm;
-  const expiryYear = 2000 + yy;
-  // a card is valid through the end of its expiry month
-  if (new Date(expiryYear, expiryMonth, 1) <= new Date()) {
-    throw new ValidationError("This card has expired");
-  }
-  return { expiryMonth, expiryYear };
-};
-
-// what makes a method "the same one" for duplicate checks
-const identityOf = (data) => {
-  switch (data.type) {
-    case "card":
-      return {
-        brand: data.brand,
-        last4: data.last4,
-        expiryMonth: data.expiryMonth,
-        expiryYear: data.expiryYear,
-      };
-    case "upi":
-      return { upiId: data.upiId };
-    case "wallet":
-      return { provider: data.provider, phone: data.phone };
-    default:
-      return { bank: data.bank };
-  }
-};
-
-class PaymentMethodService {
-  // method must exist and belong to this user
-  static async findOwned(userId, id) {
-    if (!mongoose.isValidObjectId(id)) {
-      throw new ValidationError("Invalid payment method");
-    }
-    const method = await PaymentMethod.findOne({ _id: id, user: userId });
-    if (!method) throw new NotFoundError("Payment method not found");
-    return method;
-  }
-
-  // exactly one default per user
-  static async clearDefaults(userId, exceptId) {
-    await PaymentMethod.updateMany(
-      { user: userId, ...(exceptId && { _id: { $ne: exceptId } }) },
-      { isDefault: false },
-    );
-  }
-
-  static async fetchPaymentMethods(userId) {
+class PaymentService {
+  static async createRazorpayOrder(userId, orderId) {
     try {
-      return await PaymentMethod.find({ user: userId }).sort({
-        isDefault: -1,
-        createdAt: -1,
-      });
-    } catch (error) {
-      logger.error("Fetch payment methods error:", error);
-      throw error;
-    }
-  }
+      const order = await Order.findForPayment(userId, orderId);
+      if (!order) throw new NotFoundError("Order not found");
 
-  static async addPaymentMethod(userId, body) {
-    try {
-      const value = validateCreate(body);
-      const { cardNumber, isDefault, ...rest } = value;
-
-      const data = { ...rest, user: userId };
-      if (value.type === "card") {
-        // the full number is used here and then dropped
-        Object.assign(data, {
-          brand: detectBrand(cardNumber),
-          last4: cardNumber.slice(-4),
-          ...parseExpiry(value.expiry),
-        });
-        delete data.expiry;
-      }
-
-      const duplicate = await PaymentMethod.exists({
-        user: userId,
-        type: data.type,
-        ...identityOf(data),
-      });
-      if (duplicate) {
-        throw new ValidationError("This payment method is already saved");
-      }
-
-      const isFirst = !(await PaymentMethod.exists({ user: userId }));
-      data.isDefault = isFirst || isDefault;
-      if (data.isDefault) await PaymentMethodService.clearDefaults(userId);
-
-      const created = await PaymentMethod.create(data);
-
-      logger.info(`Payment method added: ${created._id}`);
-      return created;
-    } catch (error) {
-      logger.error("Add payment method error:", error);
-      throw error;
-    }
-  }
-
-  static async updatePaymentMethod(userId, id, body) {
-    try {
-      const method = await PaymentMethodService.findOwned(userId, id);
-      const value = validateUpdate(method.type, body);
-      const { isDefault, expiry, ...fields } = value;
-
-      if (method.type === "card") Object.assign(method, parseExpiry(expiry));
-      Object.assign(method, fields);
-
-      // a default can only be moved by choosing another one, never switched off
-      if (isDefault && !method.isDefault) {
-        await PaymentMethodService.clearDefaults(userId, method._id);
-        method.isDefault = true;
-      }
-
-      await method.save();
-
-      logger.info(`Payment method updated: ${method._id}`);
-      return method;
-    } catch (error) {
-      logger.error("Update payment method error:", error);
-      throw error;
-    }
-  }
-
-  static async setDefaultPaymentMethod(userId, id) {
-    try {
-      const method = await PaymentMethodService.findOwned(userId, id);
-      if (method.isExpired) {
+      if (order.paymentMethod === "cod") {
         throw new ValidationError(
-          "An expired card can't be the default method",
+          "Cash on delivery orders need no online payment",
         );
       }
+      if (order.status === "cancelled") {
+        throw new ValidationError("Cancelled orders cannot be paid");
+      }
+      if (order.paymentStatus === "paid") {
+        throw new ValidationError("Order is already paid");
+      }
 
-      await PaymentMethodService.clearDefaults(userId, method._id);
-      method.isDefault = true;
-      await method.save();
+      const amount = toPaise(order.total); // paise, from the stored order
 
-      logger.info(`Default payment method set: ${method._id}`);
-      return method;
+      // retry after a dismissed popup: reuse the same razorpay order
+      if (order.razorpayOrderId) {
+        return {
+          razorpayOrderId: order.razorpayOrderId,
+          amount,
+          currency: "INR",
+        };
+      }
+
+      const rzpOrder = await razorpay.orders.create({
+        amount,
+        currency: "INR",
+        receipt: order.orderId,
+        notes: { orderId: order.orderId },
+      });
+
+      await Order.attachRazorpayOrder(userId, orderId, rzpOrder.id);
+
+      logger.info(`Razorpay order created: ${rzpOrder.id} for ${orderId}`);
+      return { razorpayOrderId: rzpOrder.id, amount, currency: "INR" };
     } catch (error) {
-      logger.error("Set default payment method error:", error);
+      logger.error("Create razorpay order error:", error);
       throw error;
     }
   }
 
-  static async removePaymentMethod(userId, id) {
+  static async verifyRazorpayPayment(userId, data) {
     try {
-      const method = await PaymentMethodService.findOwned(userId, id);
-      await method.deleteOne();
+      const {
+        orderId,
+        razorpay_order_id,
+        razorpay_payment_id,
+        razorpay_signature,
+      } = data;
 
-      // keep one default: promote the newest remaining method
-      if (method.isDefault) {
-        const next = await PaymentMethod.findOne({ user: userId }).sort({
-          createdAt: -1,
-        });
-        if (next) {
-          next.isDefault = true;
-          await next.save();
-        }
+      if (
+        !isValidPaymentSignature(
+          razorpay_order_id,
+          razorpay_payment_id,
+          razorpay_signature,
+        )
+      ) {
+        throw new ValidationError("Payment verification failed");
       }
 
-      logger.info(`Payment method removed: ${method._id}`);
+      const order = await Order.findForPayment(userId, orderId);
+      if (!order) throw new NotFoundError("Order not found");
+
+      // already verified (double click or retry): succeed without writing again
+      if (order.paymentStatus === "paid") return order.getPublicProfile();
+
+      if (order.razorpayOrderId !== razorpay_order_id) {
+        throw new ValidationError("Payment does not match this order");
+      }
+
+      let payment;
+      try {
+        payment = await Payment.record({
+          userId,
+          order: order._id,
+          razorpayOrderId: razorpay_order_id,
+          razorpayPaymentId: razorpay_payment_id,
+          razorpaySignature: razorpay_signature,
+          amount: order.total,
+        });
+      } catch (err) {
+        if (err.code === 11000) {
+          // two verify calls raced, the other one already recorded it
+          const latest = await Order.findForPayment(userId, orderId);
+          return latest.getPublicProfile();
+        }
+        throw err;
+      }
+
+      const paid = await Order.markPaid(
+        userId,
+        orderId,
+        razorpay_order_id,
+        payment._id,
+      );
+      if (!paid) throw new ValidationError("Payment does not match this order");
+
+      logger.info(`Order paid: ${orderId} (${razorpay_payment_id})`);
+      return paid.getPublicProfile();
     } catch (error) {
-      logger.error("Remove payment method error:", error);
+      logger.error("Verify razorpay payment error:", error);
       throw error;
     }
   }
 }
 
-module.exports = PaymentMethodService;
+module.exports = PaymentService;

@@ -83,9 +83,6 @@ module.exports = {
   countOrders: OrderController.countOrders,
 
   //payment
-  addPaymentMethod: PaymentController.addPaymentMethod,
-  findPaymentMethods: PaymentController.findPaymentMethods,
-  updatePaymentMethod: PaymentController.updatePaymentMethod,
-  setDefaultPaymentMethod: PaymentController.setDefaultPaymentMethod,
-  removePaymentMethod: PaymentController.removePaymentMethod,
+  createRazorpayOrder: PaymentController.createRazorpayOrder,
+  verifyRazorpayPayment: PaymentController.verifyRazorpayPayment,
 };

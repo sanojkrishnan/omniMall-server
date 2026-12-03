@@ -15,7 +15,7 @@ module.exports = {
   ...require("./sellerValidation"),
   ...require("./addressValidation"),
   ...require("./orderValidation"),
-  ...require("./paymentMethodValidation"),
+  ...require("./paymentValidation"),
 
   // Shared validate() so every route uses identical options + messages
   validate: (schema, data) => {

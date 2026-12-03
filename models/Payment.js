@@ -2,83 +2,33 @@ const mongoose = require("mongoose");
 
 const paymentSchema = new mongoose.Schema(
   {
-    orderId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Order",
-      required: true,
-      index: true,
-    },
-
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
-
-    provider: {
-      type: String,
-      enum: ["razorpay"],
+    order: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Order",
       required: true,
     },
-
-    method: {
-      type: String,
-      enum: ["upi", "card", "wallet", "netBanking"],
-      required: true,
-    },
-
-    amount: {
-      type: Number,
-      required: true,
-      min: 0,
-    },
-
-    currency: {
-      type: String,
-      default: "INR",
-    },
-
-    status: {
-      type: String,
-      enum: [
-        "created",
-        "authorized",
-        "captured",
-        "failed",
-        "refunded",
-        "partially_refunded",
-      ],
-      default: "created",
-    },
-
-    razorpayOrderId: {
-      type: String,
-      unique: true,
-      sparse: true,
-    },
-
-    razorpayPaymentId: {
-      type: String,
-      unique: true,
-      sparse: true,
-    },
-
-    methodDetails: {
-      upiId: String,
-      cardBrand: String,
-      cardLast4: String,
-      bank: String,
-      wallet: String,
-    },
-
-    failureReason: String,
-
-    paidAt: Date,
+    gateway: { type: String, enum: ["razorpay"], default: "razorpay" },
+    razorpayOrderId: { type: String, required: true },
+    razorpayPaymentId: { type: String, required: true, unique: true }, // blocks a payment being recorded twice
+    razorpaySignature: { type: String, required: true },
+    amount: { type: Number, required: true, min: 0 }, // in rupees, same unit as Order.total
+    currency: { type: String, default: "INR" },
+    status: { type: String, enum: ["captured", "failed"], default: "captured" },
   },
   { timestamps: true },
 );
 
-paymentSchema.index({ userId: 1, createdAt: -1 });
+paymentSchema.statics.record = function (data) {
+  return this.create(data);
+};
+
+paymentSchema.statics.findByRazorpayPaymentId = function (razorpayPaymentId) {
+  return this.findOne({ razorpayPaymentId });
+};
 
 module.exports = mongoose.model("Payment", paymentSchema);

@@ -198,4 +198,41 @@ orderSchema.methods.getPublicProfile = function () {
   return orderObject;
 };
 
+orderSchema.statics.findForPayment = function (userId, orderId) {
+  return this.findOne({ userId, orderId });
+};
+
+orderSchema.statics.attachRazorpayOrder = function (
+  userId,
+  orderId,
+  razorpayOrderId,
+) {
+  return this.findOneAndUpdate(
+    { userId, orderId, paymentStatus: "pending", razorpayOrderId: null },
+    { $set: { razorpayOrderId } },
+    { new: true },
+  );
+};
+
+// the razorpayOrderId filter stops a valid payment for one order being applied to another
+orderSchema.statics.markPaid = function (
+  userId,
+  orderId,
+  razorpayOrderId,
+  paymentDocId,
+) {
+  return this.findOneAndUpdate(
+    { userId, orderId, razorpayOrderId, paymentStatus: { $ne: "paid" } },
+    {
+      $set: {
+        paymentStatus: "paid",
+        paymentId: paymentDocId,
+        paidAt: new Date(),
+        status: "confirmed", // remove this line if you confirm orders another way
+      },
+    },
+    { new: true },
+  );
+};
+
 module.exports = mongoose.model("Order", orderSchema);
