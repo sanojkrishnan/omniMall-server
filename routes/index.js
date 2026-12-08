@@ -20,6 +20,7 @@ const couponRoutes = require("./coupon"); //coupon
 const addressRoutes = require("./address"); //address
 const orderRoutes = require("./order"); //order
 const paymentRoutes = require("./payment"); //payment
+const paymentMethodRoutes = require("./paymentMethod"); //payment
 
 const setupRoutes = (app) => {
   //main protected routes
@@ -88,6 +89,11 @@ const setupRoutes = (app) => {
     "/api/payment",
     ...(shouldUseAuthLimiter ? [orderAddressPaymentCouponLimiter] : []),
     paymentRoutes,
+  );
+  app.use(
+    "/api/payment-methods",
+    ...(shouldUseAuthLimiter ? [orderAddressPaymentCouponLimiter] : []),
+    paymentMethodRoutes,
   );
 };
 

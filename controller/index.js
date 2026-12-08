@@ -10,6 +10,7 @@ const SellerController = require("./SellerController");
 const AddressController = require("./AddressController");
 const OrderController = require("./OrderController");
 const PaymentController = require("./PaymentController");
+const PaymentMethodController = require("./PaymentMethodController");
 
 module.exports = {
   register: AuthController.register,
@@ -85,4 +86,11 @@ module.exports = {
   //payment
   createRazorpayOrder: PaymentController.createRazorpayOrder,
   verifyRazorpayPayment: PaymentController.verifyRazorpayPayment,
+
+  //payment methods
+  fetchPaymentMethods: PaymentMethodController.fetchPaymentMethods,
+  createPaymentMethod: PaymentMethodController.createPaymentMethod,
+  editPaymentMethod: PaymentMethodController.editPaymentMethod,
+  deletePaymentMethod: PaymentMethodController.deletePaymentMethod,
+  makeDefaultPaymentMethod: PaymentMethodController.makeDefaultPaymentMethod,
 };
