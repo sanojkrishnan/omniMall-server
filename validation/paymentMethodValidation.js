@@ -1,9 +1,8 @@
 const Joi = require("joi");
 const { customMessages } = require("./commonMessages");
-// adjust the path to wherever your shared validation file lives
+const { ValidationError } = require("../utils/errors");
 
-const httpError = (status, message) =>
-  Object.assign(new Error(message), { status });
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
 // Luhn check for card numbers
 const luhn = (value, helpers) => {
@@ -21,8 +20,6 @@ const luhn = (value, helpers) => {
   return sum % 10 === 0 ? value : helpers.error("any.invalid");
 };
 
-// labels feed the {#label} placeholder in customMessages.
-// Field-level .messages() below only override the codes where a friendlier text helps.
 const expiry = Joi.string()
   .trim()
   .pattern(/^(0[1-9]|1[0-2])\/\d{2}$/)
@@ -31,10 +28,11 @@ const expiry = Joi.string()
 const nameOnCard = Joi.string().trim().min(2).max(60).label("Name on card");
 const upiId = Joi.string()
   .trim()
+  .lowercase()
   .pattern(/^[\w.\-]{2,256}@[a-zA-Z]{2,64}$/)
   .label("UPI ID")
   .messages({ "string.pattern.base": "Enter a valid UPI ID" });
-const nickname = Joi.string().trim().max(30).allow("").label("Nickname");
+const nickname = Joi.string().trim().max(30).allow("", null).label("Nickname");
 const phone = Joi.string()
   .trim()
   .pattern(/^[6-9]\d{9}$/)
@@ -50,7 +48,7 @@ const createSchemas = {
   card: Joi.object({
     type: Joi.valid("card").required().label("Type"),
     cardNumber: Joi.string()
-      .replace(/\s/g, "")
+      .replace(/[\s-]/g, "")
       .pattern(/^\d{12,19}$/)
       .custom(luhn)
       .label("Card number")
@@ -99,23 +97,33 @@ const updateSchemas = {
 };
 
 const run = (schema, body) => {
-  const { value, error } = schema.validate(body, {
+  const { value, error } = schema.validate(body ?? {}, {
     abortEarly: false,
     stripUnknown: true,
     messages: customMessages,
   });
   if (error) {
-    throw httpError(400, error.details.map((d) => d.message).join(", "));
+    throw new ValidationError(error.details.map((d) => d.message).join(", "));
   }
   return value;
 };
 
 const validateCreate = (body) => {
-  const schema = createSchemas[body?.type];
-  if (!schema) throw httpError(400, "Invalid payment method type");
-  return run(schema, body);
+  if (
+    !body ||
+    typeof body.type !== "string" ||
+    !hasOwn(createSchemas, body.type)
+  ) {
+    throw new ValidationError("Invalid payment method type");
+  }
+  return run(createSchemas[body.type], body);
 };
 
-const validateUpdate = (type, body) => run(updateSchemas[type], body);
+const validateUpdate = (type, body) => {
+  if (!hasOwn(updateSchemas, type)) {
+    throw new ValidationError("Invalid payment method type");
+  }
+  return run(updateSchemas[type], body);
+};
 
-module.exports = { validateCreate, validateUpdate, httpError };
+module.exports = { validateCreate, validateUpdate };

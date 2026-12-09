@@ -1,152 +1,104 @@
-const { OrderService } = require("../services");
-const generateInvoice = require("../utils/generateInvoice");
+const { PaymentMethodService } = require("../services");
 const {
   validateId,
-  placeOrderSchema,
-  orderIdValidation,
+  paymentMethodTypeSchema,
+  paymentMethodCreateSchemas,
 } = require("../validation");
 const BaseController = require("./BaseController");
 
-class OrderController extends BaseController {
-  static createOrder = BaseController.asyncHandler(async (req, res) => {
-    const order = req.body;
-    console.log("VALUES FROM THE CONTROLLER:", req.body);
-    const userId = req.user.id;
-    const validatedData = BaseController.validateRequest(
-      placeOrderSchema,
-      order,
-    );
-    const validatedId = BaseController.validateRequest(validateId, {
-      id: userId,
-    });
-    const result = await OrderService.addOrder(validatedData, validatedId.id);
-    BaseController.logAction("ORDER_ADD", result);
+class PaymentMethodController extends BaseController {
+  static userIdFrom = (req) =>
+    BaseController.validateRequest(validateId, { id: req.user.id }).id;
 
-    BaseController.sendSuccess(res, "Order added successfully", result, 200);
-  });
-  static countOrders = BaseController.asyncHandler(async (req, res) => {
-    const userId = req.user.id;
-    const validatedId = BaseController.validateRequest(validateId, {
-      id: userId,
-    });
-    const result = await OrderService.countOrders(validatedId.id);
-    BaseController.logAction("ORDER_COUNT", result);
+  static methodIdFrom = (req) =>
+    BaseController.validateRequest(validateId, { id: req.params.id }).id;
+
+  static findPaymentMethods = BaseController.asyncHandler(async (req, res) => {
+    const userId = PaymentMethodController.userIdFrom(req);
+    const result = await PaymentMethodService.list(userId);
+    BaseController.logAction("PAYMENT_METHOD_FETCH", { userId });
 
     BaseController.sendSuccess(
       res,
-      "Order count fetched successfully",
+      "Payment methods fetched successfully",
       result,
       200,
     );
   });
 
-  static findSingleOrder = BaseController.asyncHandler(async (req, res) => {
-    const { orderId } = req.params;
-    const userId = req.user.id;
-    const validatedUserId = BaseController.validateRequest(validateId, {
-      id: userId,
-    });
-    const validatedOrderId = BaseController.validateRequest(
-      orderIdValidation,
-      orderId,
-    );
-    const result = await OrderService.fetchSingleOrder(
-      validatedUserId.id,
-      validatedOrderId,
-    );
-    BaseController.logAction("ORDER_SINGLE_FETCH", result);
+  static createPaymentMethod = BaseController.asyncHandler(async (req, res) => {
+    const userId = PaymentMethodController.userIdFrom(req);
 
-    BaseController.sendSuccess(res, "Order fetched successfully", result, 200);
-  });
-  static createInvoice = BaseController.asyncHandler(async (req, res) => {
-    const { orderId } = req.params;
-    const userId = req.user.id;
-
-    const validatedUserId = BaseController.validateRequest(validateId, {
-      id: userId,
-    });
-    const validatedOrderId = BaseController.validateRequest(
-      orderIdValidation,
-      orderId,
-    );
-
-    const order = await OrderService.createInvoice(
-      validatedUserId.id,
-      validatedOrderId,
-    );
-
-    const pdfBuffer = await generateInvoice(order);
-
-    BaseController.logAction("ORDER_INVOICE_SEND", req.user, {
-      orderId: order.orderId,
+    const result = await PaymentMethodService.create(userId, req.body);
+    BaseController.logAction("PAYMENT_METHOD_ADD", {
+      id: result.id,
+      type: result.type,
     });
 
     BaseController.sendSuccess(
       res,
-      "Order invoice is downloading",
-      {
-        orderId: order.orderId,
-        fileName: `invoice-${order.orderId}.pdf`,
-        contentType: "application/pdf",
-        invoice: pdfBuffer.toString("base64"),
-      },
-      200,
+      "Payment method saved successfully",
+      result,
+      201,
     );
   });
 
-  static cancelOrder = BaseController.asyncHandler(async (req, res) => {
-    const { orderId } = req.params;
-    const userId = req.user.id;
-    const validatedUserId = BaseController.validateRequest(validateId, {
-      id: userId,
+  static updatePaymentMethod = BaseController.asyncHandler(async (req, res) => {
+    const userId = PaymentMethodController.userIdFrom(req);
+    const methodId = PaymentMethodController.methodIdFrom(req);
+
+    // the edit schema depends on the saved method's type, so the service validates the body
+    const result = await PaymentMethodService.update(
+      userId,
+      methodId,
+      req.body,
+    );
+    BaseController.logAction("PAYMENT_METHOD_UPDATE", {
+      id: result.id,
+      type: result.type,
     });
-    const validatedOrderId = BaseController.validateRequest(
-      orderIdValidation,
-      orderId,
-    );
-    const result = await OrderService.cancelOrder(
-      validatedUserId.id,
-      validatedOrderId,
-    );
-    BaseController.logAction("ORDER_CANCEL", result);
 
     BaseController.sendSuccess(
       res,
-      "Order cancelled successfully",
+      "Payment method updated successfully",
       result,
       200,
     );
   });
 
-  static returnOrder = BaseController.asyncHandler(async (req, res) => {
-    const { orderId } = req.params;
-    const userId = req.user.id;
-    const validatedUserId = BaseController.validateRequest(validateId, {
-      id: userId,
-    });
-    const validatedOrderId = BaseController.validateRequest(
-      orderIdValidation,
-      orderId,
+  static setDefaultPaymentMethod = BaseController.asyncHandler(
+    async (req, res) => {
+      const userId = PaymentMethodController.userIdFrom(req);
+      const methodId = PaymentMethodController.methodIdFrom(req);
+
+      const result = await PaymentMethodService.setDefault(userId, methodId);
+      BaseController.logAction("PAYMENT_METHOD_SET_DEFAULT", {
+        id: result.id,
+      });
+
+      BaseController.sendSuccess(
+        res,
+        "Default payment method updated successfully",
+        result,
+        200,
+      );
+    },
+  );
+
+  static removePaymentMethod = BaseController.asyncHandler(async (req, res) => {
+    const userId = PaymentMethodController.userIdFrom(req);
+    const methodId = PaymentMethodController.methodIdFrom(req);
+
+    await PaymentMethodService.remove(userId, methodId);
+    BaseController.logAction("PAYMENT_METHOD_REMOVE", { id: methodId });
+
+    BaseController.sendSuccess(
+      res,
+      "Payment method removed successfully",
+      { id: methodId },
+      200,
     );
-    const result = await OrderService.returnOrder(
-      validatedUserId.id,
-      validatedOrderId,
-    );
-    BaseController.logAction("ORDER_RETURN", result);
-
-    BaseController.sendSuccess(res, "Order returned successfully", result, 200);
-  });
-
-  static findOrders = BaseController.asyncHandler(async (req, res) => {
-    const userId = req.user.id;
-    const validatedUserId = BaseController.validateRequest(validateId, {
-      id: userId,
-    });
-    const result = await OrderService.fetchOrders(validatedUserId.id);
-    BaseController.logAction("ORDER_FETCH", result);
-
-    BaseController.sendSuccess(res, "Order fetched successfully", result, 200);
   });
 }
 
-module.exports = OrderController;
+module.exports = PaymentMethodController;

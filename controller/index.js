@@ -88,9 +88,9 @@ module.exports = {
   verifyRazorpayPayment: PaymentController.verifyRazorpayPayment,
 
   //payment methods
-  fetchPaymentMethods: PaymentMethodController.fetchPaymentMethods,
+  findPaymentMethods: PaymentMethodController.findPaymentMethods,
   createPaymentMethod: PaymentMethodController.createPaymentMethod,
-  editPaymentMethod: PaymentMethodController.editPaymentMethod,
-  deletePaymentMethod: PaymentMethodController.deletePaymentMethod,
-  makeDefaultPaymentMethod: PaymentMethodController.makeDefaultPaymentMethod,
+  updatePaymentMethod: PaymentMethodController.updatePaymentMethod,
+  removePaymentMethod: PaymentMethodController.removePaymentMethod,
+  setDefaultPaymentMethod: PaymentMethodController.setDefaultPaymentMethod,
 };
