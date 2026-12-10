@@ -25,4 +25,10 @@ const cartSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+cartSchema.methods.removeCartCore = function () {
+  const cartObject = this.toObject();
+  delete cartObject.userId;
+  return cartObject;
+};
+
 module.exports = mongoose.model("Cart", cartSchema);

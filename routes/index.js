@@ -21,6 +21,7 @@ const addressRoutes = require("./address"); //address
 const orderRoutes = require("./order"); //order
 const paymentRoutes = require("./payment"); //payment
 const paymentMethodRoutes = require("./paymentMethod"); //payment
+const wishlistRoutes = require("./wishlist"); //payment
 
 const setupRoutes = (app) => {
   //main protected routes
@@ -94,6 +95,11 @@ const setupRoutes = (app) => {
     "/api/payment-methods",
     ...(shouldUseAuthLimiter ? [orderAddressPaymentCouponLimiter] : []),
     paymentMethodRoutes,
+  );
+  app.use(
+    "/api/wishlist",
+    ...(shouldUseAuthLimiter ? [productCartCategoryLimiter] : []),
+    wishlistRoutes,
   );
 };
 

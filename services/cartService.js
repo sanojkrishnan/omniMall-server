@@ -43,7 +43,12 @@ class CartService {
   static async fetchCart(userId) {
     try {
       const cart = await Cart.findOne({ userId });
-      return cart;
+
+      if (!cart) {
+        return { cart: [] }; // user hasn't added anything yet
+      }
+
+      return cart.removeCartCore();
     } catch (error) {
       logger.error("Cart error:", error);
       throw error;

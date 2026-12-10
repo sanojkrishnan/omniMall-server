@@ -11,6 +11,7 @@ const AddressController = require("./AddressController");
 const OrderController = require("./OrderController");
 const PaymentController = require("./PaymentController");
 const PaymentMethodController = require("./PaymentMethodController");
+const WishlistController = require("./WishlistController");
 
 module.exports = {
   register: AuthController.register,
@@ -93,4 +94,9 @@ module.exports = {
   updatePaymentMethod: PaymentMethodController.updatePaymentMethod,
   removePaymentMethod: PaymentMethodController.removePaymentMethod,
   setDefaultPaymentMethod: PaymentMethodController.setDefaultPaymentMethod,
+
+  //wishlist
+  toggleWishlist: WishlistController.toggleWishlist,
+  fetchWishlist: WishlistController.fetchWishlist,
+  fetchAllWishlists: WishlistController.fetchAllWishlists,
 };

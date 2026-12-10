@@ -10,4 +10,5 @@ module.exports = {
   OrderService: require("./orderService"),
   PaymentService: require("./paymentService"),
   PaymentMethodService: require("./paymentMethodService"),
+  wishlistService: require("./wishlistService"),
 };
